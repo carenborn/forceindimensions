@@ -200,6 +200,7 @@ function populate(){
 }
 populate();
 function save(){try{localStorage.setItem(saveKey,JSON.stringify(s));}catch{}}
+function readSave(){try{return JSON.parse(localStorage.getItem(saveKey));}catch{return null;}}
 let notice='',originX=0,originZ=0,originY=0;
 function message(text){
   notice=text;originX=s.x;originZ=s.z;originY=y;
@@ -227,8 +228,7 @@ function menu(next){
     error:'Spelet behöver WebGL. Öppna filen i en webbläsare med grafikacceleration aktiverad.'
   }[next];
   if(next==='title'){
-    let existing;
-    try{existing=JSON.parse(localStorage.getItem(saveKey));}catch{}
+    const existing=readSave();
     if(existing?.win&&existing.level===undefined){
       button('Fortsätt till Frostvalvet',()=>{beginChapter(1);});
     }else if(existing&&!existing.win)button('Fortsätt vandringen',()=>{loadRealm(existing);if(existing.reading)openStory(s.level);else play();});
@@ -790,9 +790,14 @@ function shuffleSymbols(){
   }
   return order;
 }
-function newRun(level=0){
+const sealOrders=[
+  [0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]
+];
+function newRun(level=0,previousMarks){
+  const orders=sealOrders.filter(order=>!order.every((mark,i)=>mark===previousMarks?.[i]));
+  const marks=orders[Math.floor(Math.random()*orders.length)].slice();
   return {...initial(),level,step:0,staff:level>7,stage:level>=7?8:level?6:0,checkpoint:level?[3,0]:[-2,5],
-    boss:realms[level].hp,marks:shuffleSymbols(),history:[],mirror:shuffleSymbols().map(n=>n+1),
+    boss:realms[level].hp,marks,history:[],mirror:shuffleSymbols().map(n=>n+1),
     charge:0,lamps:level===4?1:0,echo:0};
 }
 function loadRealm(state){
@@ -1653,7 +1658,10 @@ const endingArt=new Image(),journeyArt=new Image();
 endingArt.src=BRIDGE_ART;journeyArt.src=WORLDS;
 let storyIndex=0,storyStart=0;
 function beginChapter(level){
-  loadRealm(newRun(level));
+  const previous=readSave();
+  const previousRealm=previous&&realms[previous.level??0];
+  const previousMarks=previousRealm?.runes.length?(previous.marks??[0,1,2]):undefined;
+  loadRealm(newRun(level,previousMarks));
   s.reading=true;save();openStory(level);
 }
 function openStory(index){
